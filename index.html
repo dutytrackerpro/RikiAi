@@ -1,0 +1,582 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, shrink-to-fit=yes">
+  <meta name="theme-color" content="#0a0f1e">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Riki AI">
+  <title>Riki AI · Voice Assistant</title>
+  <style>
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+    }
+
+    :root {
+      --bg: #0a0f1e;
+      --surface: rgba(20, 30, 50, 0.7);
+      --primary: #7c3aed;
+      --glow: #a78bfa;
+      --accent: #06b6d4;
+      --text: #f1f5f9;
+      --subtext: #94a3b8;
+      --danger: #ef4444;
+      --font: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      --transition: all 0.3s cubic-bezier(0.23, 1, 0.32, 1);
+    }
+
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      width: 100vw;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      user-select: none;
+      -webkit-tap-highlight-color: transparent;
+      transition: background 0.4s;
+    }
+
+    /* animated background */
+    .bg-glow {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      background: radial-gradient(circle at 50% 40%, rgba(124,58,237,0.25) 0%, transparent 60%),
+                  radial-gradient(circle at 80% 70%, rgba(6,182,212,0.15) 0%, transparent 55%);
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    .particles {
+      position: fixed;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+    .particle {
+      position: absolute;
+      background: white;
+      border-radius: 50%;
+      opacity: 0.12;
+      animation: floatParticle 9s infinite ease-in-out;
+    }
+    @keyframes floatParticle {
+      0% { transform: translateY(0) scale(1); opacity: 0.08; }
+      50% { transform: translateY(-35px) scale(1.5); opacity: 0.25; }
+      100% { transform: translateY(0) scale(1); opacity: 0.08; }
+    }
+
+    .container {
+      position: relative;
+      z-index: 10;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      width: 100%;
+      max-width: 480px;
+      padding: 20px;
+    }
+
+    /* ORB */
+    .ai-orb {
+      width: 150px;
+      height: 150px;
+      border-radius: 50%;
+      background: radial-gradient(circle at 35% 35%, #c084fc, #5b21b6);
+      box-shadow: 0 0 45px var(--glow), 0 0 90px rgba(124,58,237,0.5);
+      margin-bottom: 30px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 4rem;
+      transition: var(--transition);
+      animation: orbPulse 3s infinite;
+    }
+    .ai-orb.listening {
+      animation: orbListening 0.9s infinite;
+      box-shadow: 0 0 70px var(--danger), 0 0 120px rgba(239,68,68,0.7);
+    }
+    @keyframes orbPulse {
+      0% { box-shadow: 0 0 35px var(--glow); }
+      50% { box-shadow: 0 0 65px #c084fc, 0 0 100px #7c3aed; }
+      100% { box-shadow: 0 0 35px var(--glow); }
+    }
+    @keyframes orbListening {
+      0% { transform: scale(1); box-shadow: 0 0 50px var(--danger); }
+      50% { transform: scale(1.08); box-shadow: 0 0 90px #f87171; }
+      100% { transform: scale(1); box-shadow: 0 0 50px var(--danger); }
+    }
+
+    .status-text {
+      font-size: 1.3rem;
+      font-weight: 500;
+      color: var(--text);
+      margin-bottom: 15px;
+      min-height: 2.5rem;
+      text-align: center;
+      background: rgba(255,255,255,0.05);
+      padding: 8px 20px;
+      border-radius: 30px;
+      backdrop-filter: blur(10px);
+      border: 1px solid rgba(255,255,255,0.1);
+    }
+
+    .transcript-preview {
+      font-size: 1rem;
+      color: var(--subtext);
+      margin: 10px 0 25px;
+      font-style: italic;
+      text-align: center;
+      max-width: 280px;
+      word-break: break-word;
+    }
+
+    .mic-button {
+      width: 90px;
+      height: 90px;
+      border-radius: 50%;
+      background: var(--primary);
+      border: none;
+      font-size: 3rem;
+      color: white;
+      cursor: pointer;
+      box-shadow: 0 10px 30px rgba(124,58,237,0.5);
+      transition: var(--transition);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 20px;
+      position: relative;
+    }
+    .mic-button:active {
+      transform: scale(0.94);
+    }
+    .mic-button.active {
+      background: var(--danger);
+      box-shadow: 0 0 50px var(--danger);
+    }
+
+    .controls {
+      display: flex;
+      gap: 18px;
+      margin-top: 10px;
+    }
+    .icon-btn {
+      background: var(--surface);
+      backdrop-filter: blur(16px);
+      border: 1px solid rgba(255,255,255,0.1);
+      border-radius: 50%;
+      width: 50px;
+      height: 50px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.5rem;
+      color: var(--text);
+      cursor: pointer;
+      transition: var(--transition);
+    }
+    .icon-btn:active { background: rgba(124,58,237,0.4); }
+
+    .settings-row {
+      display: flex;
+      gap: 15px;
+      align-items: center;
+      margin: 12px 0;
+      font-size: 0.9rem;
+    }
+
+    /* splash */
+    .splash {
+      position: fixed;
+      top:0;left:0;width:100%;height:100%;
+      background: #0a0f1e;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 999;
+      transition: opacity 0.5s;
+    }
+    .splash.hide { opacity: 0; pointer-events: none; }
+    .dev-credit { color: #94a3b8; margin-top: 15px; font-size: 0.9rem; }
+
+    input, select, button {
+      font-family: inherit;
+    }
+    .api-input {
+      padding: 12px 18px;
+      border-radius: 30px;
+      border: none;
+      width: 260px;
+      margin: 10px 0;
+      text-align: center;
+      background: #1e293b;
+      color: white;
+    }
+    .btn {
+      background: #7c3aed;
+      border: none;
+      color: white;
+      padding: 12px 28px;
+      border-radius: 30px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    @media (max-width: 400px) {
+      .ai-orb { width: 120px; height: 120px; font-size: 3rem; }
+    }
+  </style>
+</head>
+<body>
+  <div class="bg-glow"></div>
+  <div class="particles" id="particles"></div>
+
+  <!-- Splash / API Key -->
+  <div class="splash" id="splashScreen">
+    <div style="font-size:3rem; margin-bottom:10px;">🌀</div>
+    <h2 style="color:#c084fc;">Riki AI</h2>
+    <p style="color:#94a3b8; margin:6px 0;">Developed by Nitai Sir · Nitai Studio 🇮🇳</p>
+    <input type="password" id="apiKeyInput" class="api-input" placeholder="Enter Gemini API Key">
+    <select id="langSelect" style="margin:10px 0; padding:10px; border-radius:20px; width:260px; background:#1e293b; color:white; border:none;">
+      <option value="en-US">English (Global)</option>
+      <option value="hi-IN">हिन्दी</option>
+      <option value="bn-IN">বাংলা</option>
+      <option value="ta-IN">தமிழ்</option>
+      <option value="te-IN">తెలుగు</option>
+      <option value="mr-IN">मराठी</option>
+      <option value="gu-IN">ગુજરાતી</option>
+      <option value="kn-IN">ಕನ್ನಡ</option>
+      <option value="ml-IN">മലയാളം</option>
+      <option value="pa-IN">ਪੰਜਾਬੀ</option>
+      <option value="es-ES">Español</option>
+      <option value="fr-FR">Français</option>
+    </select>
+    <button id="saveApiBtn" class="btn">⚡ Activate Riki</button>
+    <div class="dev-credit">Voice Assistant · Made in India</div>
+  </div>
+
+  <!-- Main Voice UI -->
+  <div class="container" id="mainUI" style="display: none;">
+    <div class="ai-orb" id="aiOrb">🎙️</div>
+    <div class="status-text" id="statusDisplay">Tap mic to speak</div>
+    <div class="transcript-preview" id="transcriptPreview"></div>
+    
+    <button class="mic-button" id="micButton">🎤</button>
+    
+    <div class="controls">
+      <button class="icon-btn" id="stopSpeakBtn" title="Stop speaking">🔇</button>
+      <button class="icon-btn" id="settingsToggle" title="Settings">⚙️</button>
+    </div>
+
+    <!-- Settings dropdown -->
+    <div id="settingsPanel" style="display: none; flex-direction: column; gap: 10px; background: var(--surface); backdrop-filter: blur(20px); padding: 18px; border-radius: 25px; margin-top: 20px; width: 240px;">
+      <div class="settings-row">
+        <span>🎙️ Voice reply</span>
+        <input type="checkbox" id="voiceToggle" checked>
+      </div>
+      <div class="settings-row">
+        <span>⚡ Speed</span>
+        <input type="range" id="speechSpeed" min="0.5" max="2" step="0.1" value="1" style="width:100px;">
+      </div>
+      <button id="clearMemoryBtn" style="background:#ef4444; border:none; color:white; padding:8px; border-radius:20px;">Clear Memory</button>
+      <span style="font-size:0.7rem; color:var(--subtext);">Riki AI by Nitai Sir</span>
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      // --- CONFIGURATION ---
+      const GEMINI_KEY_STORAGE = 'riki_voice_key';
+      let GEMINI_API_KEY = localStorage.getItem(GEMINI_KEY_STORAGE) || '';
+      
+      // DOM elements
+      const splash = document.getElementById('splashScreen');
+      const apiInput = document.getElementById('apiKeyInput');
+      const saveApiBtn = document.getElementById('saveApiBtn');
+      const langSelect = document.getElementById('langSelect');
+      const mainUI = document.getElementById('mainUI');
+      const aiOrb = document.getElementById('aiOrb');
+      const statusDisplay = document.getElementById('statusDisplay');
+      const transcriptPreview = document.getElementById('transcriptPreview');
+      const micButton = document.getElementById('micButton');
+      const stopSpeakBtn = document.getElementById('stopSpeakBtn');
+      const settingsToggle = document.getElementById('settingsToggle');
+      const settingsPanel = document.getElementById('settingsPanel');
+      const voiceToggle = document.getElementById('voiceToggle');
+      const speechSpeed = document.getElementById('speechSpeed');
+      const clearMemoryBtn = document.getElementById('clearMemoryBtn');
+
+      // State
+      let recognition = null;
+      let isListening = false;
+      let synth = window.speechSynthesis;
+      let conversationContext = []; // memory for AI
+
+      // --- PWA & Service Worker ---
+      if ('serviceWorker' in navigator) {
+        const swBlob = new Blob([
+          "self.addEventListener('install', e => self.skipWaiting());",
+          "self.addEventListener('activate', e => e.waitUntil(clients.claim()));",
+          "self.addEventListener('fetch', e => e.respondWith(caches.match(e.request).then(r => r || fetch(e.request))));"
+        ], {type: 'application/javascript'});
+        navigator.serviceWorker.register(URL.createObjectURL(swBlob)).catch(()=>{});
+      }
+      // Manifest
+      const manifest = {
+        name: 'Riki AI Voice',
+        short_name: 'Riki',
+        start_url: '.',
+        display: 'standalone',
+        background_color: '#0a0f1e',
+        theme_color: '#7c3aed',
+        icons: [{
+          src: 'data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><circle cx="50" cy="50" r="45" fill="%237c3aed"/><text x="50" y="65" font-size="40" text-anchor="middle" fill="white">R</text></svg>',
+          sizes: '100x100', type: 'image/svg+xml'
+        }]
+      };
+      const link = document.createElement('link');
+      link.rel = 'manifest';
+      link.href = URL.createObjectURL(new Blob([JSON.stringify(manifest)], {type:'application/json'}));
+      document.head.appendChild(link);
+
+      // Particles
+      function createParticles() {
+        const container = document.getElementById('particles');
+        for(let i=0;i<20;i++) {
+          const p = document.createElement('div');
+          p.className = 'particle';
+          const size = Math.random()*4+2;
+          p.style.width = size+'px';
+          p.style.height = size+'px';
+          p.style.left = Math.random()*100+'%';
+          p.style.top = Math.random()*100+'%';
+          p.style.animationDelay = Math.random()*9+'s';
+          container.appendChild(p);
+        }
+      }
+      createParticles();
+
+      // --- Helper functions ---
+      function updateStatus(text) {
+        statusDisplay.textContent = text;
+      }
+
+      function speakText(text) {
+        if (!synth || !voiceToggle.checked) return;
+        synth.cancel(); // stop any ongoing speech
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = langSelect.value || 'en-US';
+        utterance.rate = parseFloat(speechSpeed.value) || 1;
+        utterance.onstart = () => updateStatus('🔊 Riki speaking...');
+        utterance.onend = () => updateStatus('Tap mic to speak');
+        synth.speak(utterance);
+      }
+
+      function stopSpeaking() {
+        if (synth) {
+          synth.cancel();
+          updateStatus('Ready');
+        }
+      }
+
+      // --- Gemini API Call with YouTube / Search awareness ---
+      async function getGeminiResponse(userText) {
+        if (!GEMINI_API_KEY) {
+          speakText("Please set your Gemini API key first.");
+          return "API key missing.";
+        }
+        try {
+          const contextPrompt = conversationContext.length ? 
+            `Previous conversation: ${conversationContext.join(' | ')}. User: ${userText}` : 
+            userText;
+          
+          const response = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${GEMINI_API_KEY}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [{ parts: [{ text: `You are Riki AI, a helpful voice assistant. Answer concisely. If user asks to play a video or search, provide a spoken summary and mention you can guide them. Current request: ${contextPrompt}` }] }],
+                safetySettings: [{ category: "HARM_CATEGORY_DANGEROUS_CONTENT", threshold: "BLOCK_ONLY_HIGH" }]
+              })
+            }
+          );
+          const data = await response.json();
+          if (data.candidates && data.candidates[0]?.content?.parts[0]?.text) {
+            return data.candidates[0].content.parts[0].text;
+          } else if (data.error) {
+            return `Error: ${data.error.message}`;
+          }
+          return "I didn't catch that. Could you repeat?";
+        } catch (e) {
+          return "Network issue. Please check connection.";
+        }
+      }
+
+      async function processVoiceCommand(transcript) {
+        if (!transcript.trim()) return;
+        updateStatus('🧠 Thinking...');
+        transcriptPreview.textContent = `"${transcript}"`;
+        
+        // Add to context memory
+        conversationContext.push(`User: ${transcript}`);
+        if (conversationContext.length > 6) conversationContext.shift();
+        
+        const aiReply = await getGeminiResponse(transcript);
+        conversationContext.push(`Riki: ${aiReply}`);
+        
+        // Speak the reply
+        speakText(aiReply);
+        transcriptPreview.textContent = '';
+      }
+
+      // --- Speech Recognition Setup ---
+      function initRecognition() {
+        const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (!SpeechRecognition) {
+          alert('Speech recognition not supported in this browser.');
+          return null;
+        }
+        const recog = new SpeechRecognition();
+        recog.continuous = false;
+        recog.interimResults = false;
+        recog.lang = langSelect.value || 'en-US';
+        
+        recog.onresult = (event) => {
+          const transcript = event.results[0][0].transcript;
+          stopListeningUI();
+          processVoiceCommand(transcript);
+        };
+        
+        recog.onerror = (e) => {
+          console.warn('Speech error:', e.error);
+          stopListeningUI();
+          updateStatus('Mic error. Try again.');
+        };
+        
+        recog.onend = () => {
+          stopListeningUI();
+        };
+        return recog;
+      }
+
+      function startListening() {
+        if (!recognition) {
+          recognition = initRecognition();
+        }
+        if (!recognition) return;
+        
+        // Update language dynamically
+        recognition.lang = langSelect.value || 'en-US';
+        
+        try {
+          recognition.start();
+          isListening = true;
+          aiOrb.classList.add('listening');
+          micButton.classList.add('active');
+          updateStatus('🎙️ Listening...');
+          transcriptPreview.textContent = '';
+        } catch (e) {
+          console.warn('Recognition start error:', e);
+          stopListeningUI();
+        }
+      }
+
+      function stopListeningUI() {
+        if (recognition) {
+          try { recognition.stop(); } catch(e) {}
+        }
+        isListening = false;
+        aiOrb.classList.remove('listening');
+        micButton.classList.remove('active');
+        if (!synth?.speaking) {
+          updateStatus('Tap mic to speak');
+        }
+      }
+
+      // --- Event Listeners ---
+      micButton.addEventListener('click', () => {
+        // Request microphone permission implicitly via recognition start
+        if (isListening) {
+          stopListeningUI();
+        } else {
+          // Ensure we stop any speaking before listening
+          stopSpeaking();
+          startListening();
+        }
+      });
+
+      stopSpeakBtn.addEventListener('click', stopSpeaking);
+
+      settingsToggle.addEventListener('click', () => {
+        settingsPanel.style.display = settingsPanel.style.display === 'flex' ? 'none' : 'flex';
+      });
+
+      clearMemoryBtn.addEventListener('click', () => {
+        conversationContext = [];
+        updateStatus('Memory cleared');
+        speakText('Memory cleared.');
+      });
+
+      // Splash & API key handling
+      saveApiBtn.addEventListener('click', () => {
+        const key = apiInput.value.trim();
+        if (key) {
+          GEMINI_API_KEY = key;
+          localStorage.setItem(GEMINI_KEY_STORAGE, key);
+          splash.classList.add('hide');
+          mainUI.style.display = 'flex';
+          updateStatus('Riki ready. Tap mic.');
+          // Welcome message
+          setTimeout(() => {
+            speakText('Riki AI activated. How can I assist you?');
+          }, 600);
+        } else {
+          alert('Please enter a valid Gemini API key.');
+        }
+      });
+
+      // Pre-fill if key exists
+      if (GEMINI_API_KEY) {
+        apiInput.value = GEMINI_API_KEY;
+        splash.classList.add('hide');
+        mainUI.style.display = 'flex';
+        updateStatus('Riki online');
+      }
+
+      // Install prompt
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        window.deferredPrompt = e;
+        setTimeout(() => {
+          if (window.deferredPrompt && confirm('Install Riki AI Voice Assistant?')) {
+            window.deferredPrompt.prompt();
+          }
+        }, 4000);
+      });
+
+      // Handle page visibility / stop speaking when hidden
+      document.addEventListener('visibilitychange', () => {
+        if (document.hidden) stopSpeaking();
+      });
+
+      console.log('Riki AI Voice · Developed by Nitai Sir · Made in India 🇮🇳');
+    })();
+  </script>
+</body>
+</html>
